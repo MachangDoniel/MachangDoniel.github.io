@@ -222,10 +222,20 @@ export function renderWhisperTool(root) {
         status.textContent = 'Loading Whisper-tiny model...';
         const { pipeline, env } = await import('https://esm.sh/@huggingface/transformers@3.1.2');
         env.allowLocalModels = false;
+        const filesMap = new Map();
+        let maxPct = 0;
         transcriber = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
           device: navigator.gpu ? 'webgpu' : 'wasm',
           progress_callback: (p) => {
-            if (p.status === 'progress' && p.progress) status.textContent = `Downloading Whisper: ${Math.round(p.progress)}%`;
+            if (p.status === 'progress' && p.file) {
+              filesMap.set(p.file, { loaded: p.loaded || 0, total: p.total || 0, progress: p.progress || 0 });
+              let totalLoaded = 0, totalSize = 0;
+              for (const f of filesMap.values()) { totalLoaded += f.loaded; totalSize += f.total; }
+              const rawPct = totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : Math.round(p.progress || 0);
+              maxPct = Math.max(maxPct, rawPct);
+              const fname = p.file.split('/').pop();
+              status.textContent = `Downloading Whisper: ${maxPct}% (${fname})`;
+            }
           }
         });
       }

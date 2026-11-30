@@ -235,11 +235,18 @@ export function renderBgRemover(root) {
         const { pipeline, env } = await import('https://esm.sh/@huggingface/transformers@3.1.2');
         env.allowLocalModels = false;
         const device = navigator.gpu ? 'webgpu' : 'wasm';
+        const filesMap = new Map();
+        let maxPct = 0;
         segmenter = await pipeline('image-segmentation', 'Xenova/modnet', {
           device,
           progress_callback: (p) => {
-            if (p.status === 'progress' && p.progress) {
-              status.textContent = `Downloading model: ${Math.round(p.progress)}%`;
+            if (p.status === 'progress' && p.file) {
+              filesMap.set(p.file, { loaded: p.loaded || 0, total: p.total || 0 });
+              let totalLoaded = 0, totalSize = 0;
+              for (const f of filesMap.values()) { totalLoaded += f.loaded; totalSize += f.total; }
+              const rawPct = totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : Math.round(p.progress || 0);
+              maxPct = Math.max(maxPct, rawPct);
+              status.textContent = `Downloading model: ${maxPct}% (${p.file.split('/').pop()})`;
             }
           }
         });
