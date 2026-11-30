@@ -138,60 +138,130 @@ export function renderImageEditor(root) {
 }
 
 /* ------------------------------------------------------------------
- * 2. Format Converter & Smart Compressor
+ * 2. Squoosh-Style Format Converter & Smart Compressor
  * ------------------------------------------------------------------ */
 export function renderImageConvert(root) {
   root.innerHTML = `
     <div class="space-y-4">
-      <div class="flex flex-wrap items-center gap-4">
-        <select id="ic-fmt" class="${INPUT_CLS} !w-auto">
-          <option value="image/webp">WebP</option>
-          <option value="image/jpeg">JPEG</option>
-          <option value="image/png">PNG</option>
-          <option value="image/avif">AVIF (where supported)</option>
-        </select>
-        <label class="text-xs font-medium flex items-center gap-2">
-          Quality: <span id="ic-q-val">0.82</span>
-          <input id="ic-q" type="range" min="0.1" max="1" step="0.02" value="0.82">
-        </label>
-      </div>
-      <div id="ic-drop" class="dropzone rounded-2xl p-8 text-center cursor-pointer">
-        <p class="font-semibold text-sm">Drop PNG, JPG, WebP, or SVG files to convert & compress</p>
+      <div id="ic-drop" class="dropzone rounded-2xl p-6 text-center cursor-pointer">
+        <p class="font-semibold text-sm">Drop PNG, JPG, WebP, or SVG files for Squoosh-style live comparison & compression</p>
         <input id="ic-file" type="file" accept="image/*" multiple class="hidden">
       </div>
-      <div id="ic-log" class="space-y-1.5 text-xs font-mono"></div>
+
+      <div id="ic-work" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="ic-fmt" class="${INPUT_CLS} !w-auto !py-1.5 text-xs font-semibold">
+              <option value="image/webp">WebP</option>
+              <option value="image/jpeg">JPEG</option>
+              <option value="image/png">PNG</option>
+              <option value="image/avif">AVIF</option>
+            </select>
+            <label class="text-xs font-mono flex items-center gap-2">
+              Quality: <span id="ic-q-val" class="font-bold text-blue-600 dark:text-blue-400">82%</span>
+              <input id="ic-q" type="range" min="0.1" max="1" step="0.02" value="0.82">
+            </label>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="ic-savings" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold"></span>
+            <button id="ic-dl" class="${BTN_PRIMARY} !py-1.5 !px-4 !text-xs">Download</button>
+          </div>
+        </div>
+
+        <!-- Squoosh Split Before/After Slider -->
+        <div id="ic-stage" class="relative w-full max-w-3xl mx-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 select-none touch-none cursor-ew-resize" style="min-height:260px">
+          <img id="ic-after" class="block w-full max-h-[420px] object-contain mx-auto pointer-events-none" alt="Compressed">
+          <img id="ic-before" class="absolute inset-0 w-full h-full object-contain mx-auto pointer-events-none" style="clip-path: inset(0 50% 0 0)" alt="Original">
+          <div id="ic-divider" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.8)] pointer-events-none" style="left:50%">
+            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white text-slate-900 shadow-lg flex items-center justify-center text-xs font-bold">⇄</div>
+          </div>
+          <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-mono pointer-events-none">ORIGINAL</span>
+          <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-blue-600/90 text-white text-[10px] font-mono pointer-events-none">COMPRESSED</span>
+        </div>
+
+        <div id="ic-log" class="space-y-1 text-xs font-mono"></div>
+      </div>
     </div>
   `;
 
+  let files = [];
+  let firstBmp = null;
+  let lastBlob = null;
   const qEl = root.querySelector('#ic-q');
   const qVal = root.querySelector('#ic-q-val');
-  qEl.addEventListener('input', () => { qVal.textContent = qEl.value; });
+  const fmtEl = root.querySelector('#ic-fmt');
+  const stage = root.querySelector('#ic-stage');
+  const beforeImg = root.querySelector('#ic-before');
+  const afterImg = root.querySelector('#ic-after');
+  const divider = root.querySelector('#ic-divider');
+  const savingsEl = root.querySelector('#ic-savings');
   const log = root.querySelector('#ic-log');
 
-  bindDropzone(root.querySelector('#ic-drop'), root.querySelector('#ic-file'), async (files) => {
-    const mime = root.querySelector('#ic-fmt').value;
+  let dragging = false;
+  const setSplit = (clientX) => {
+    const rect = stage.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    beforeImg.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+    divider.style.left = `${pct}%`;
+  };
+  stage.addEventListener('pointerdown', (e) => { dragging = true; stage.setPointerCapture(e.pointerId); setSplit(e.clientX); });
+  stage.addEventListener('pointermove', (e) => { if (dragging) setSplit(e.clientX); });
+  stage.addEventListener('pointerup', () => { dragging = false; });
+
+  async function updatePreview() {
+    if (!firstBmp || !files.length) return;
+    const mime = fmtEl.value;
+    const quality = Number(qEl.value);
+    const c = document.createElement('canvas');
+    c.width = firstBmp.width; c.height = firstBmp.height;
+    c.getContext('2d').drawImage(firstBmp, 0, 0);
+    lastBlob = await new Promise((res) => c.toBlob(res, mime, quality));
+    if (!lastBlob) {
+      savingsEl.textContent = `${mime.split('/')[1].toUpperCase()} unsupported`;
+      return;
+    }
+    afterImg.src = URL.createObjectURL(lastBlob);
+    const orig = files[0].size;
+    const diff = Math.round(((orig - lastBlob.size) / orig) * 100);
+    savingsEl.textContent = `${formatBytes(orig)} → ${formatBytes(lastBlob.size)} (${diff >= 0 ? '-' + diff : '+' + Math.abs(diff)}%)`;
+  }
+
+  qEl.addEventListener('input', () => { qVal.textContent = `${Math.round(Number(qEl.value) * 100)}%`; updatePreview(); });
+  fmtEl.addEventListener('change', updatePreview);
+
+  bindDropzone(root.querySelector('#ic-drop'), root.querySelector('#ic-file'), async (list) => {
+    files = list.filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    beforeImg.src = URL.createObjectURL(files[0]);
+    firstBmp = await createImageBitmap(files[0]);
+    root.querySelector('#ic-work').classList.remove('hidden');
+    await updatePreview();
+  });
+
+  root.querySelector('#ic-dl').addEventListener('click', async () => {
+    if (!files.length) return;
+    const mime = fmtEl.value;
     const ext = mime.split('/')[1];
     const quality = Number(qEl.value);
-    const zip = files.length > 1 ? new (await getJsZip())() : null;
+    if (files.length === 1 && lastBlob) {
+      downloadBlob(lastBlob, files[0].name.replace(/\.[^.]+$/, '') + `.${ext}`);
+      return;
+    }
+    const zip = new (await getJsZip())();
     log.innerHTML = '';
-
     for (const f of files) {
       const bmp = await createImageBitmap(f);
-      const canvas = document.createElement('canvas');
-      canvas.width = bmp.width; canvas.height = bmp.height;
-      canvas.getContext('2d').drawImage(bmp, 0, 0);
-      const blob = await new Promise((res) => canvas.toBlob(res, mime, quality));
-      if (!blob) {
-        log.innerHTML += `<div class="text-red-500">${escapeHtml(f.name)}: ${ext.toUpperCase()} encoding not supported by this browser.</div>`;
-        continue;
+      const c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      const blob = await new Promise((res) => c.toBlob(res, mime, quality));
+      if (blob) {
+        const outName = f.name.replace(/\.[^.]+$/, '') + `.${ext}`;
+        zip.file(outName, blob);
+        log.innerHTML += `<div class="text-emerald-600">${escapeHtml(f.name)} → ${escapeHtml(outName)} (${formatBytes(blob.size)})</div>`;
       }
-      const outName = f.name.replace(/\.[^.]+$/, '') + `.${ext}`;
-      log.innerHTML += `<div class="text-emerald-600 dark:text-emerald-400">${escapeHtml(f.name)} (${formatBytes(f.size)}) → ${escapeHtml(outName)} (${formatBytes(blob.size)})</div>`;
-      if (zip) zip.file(outName, blob);
-      else downloadBlob(blob, outName);
     }
-
-    if (zip) downloadBlob(await zip.generateAsync({ type: 'blob' }), `converted-${ext}.zip`);
+    downloadBlob(await zip.generateAsync({ type: 'blob' }), `converted-${ext}.zip`);
   });
 }
 
@@ -207,11 +277,23 @@ export function renderBgRemover(root) {
         <input id="bg-file" type="file" accept="image/*" class="hidden">
       </div>
       <div id="bg-status" class="text-xs font-mono text-blue-600 dark:text-blue-400"></div>
-      <div id="bg-preview" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
-        <img id="bg-orig" class="rounded-xl border border-slate-200 dark:border-slate-800 max-h-80 mx-auto object-contain" alt="Original">
-        <canvas id="bg-out" class="rounded-xl border border-slate-200 dark:border-slate-800 max-h-80 mx-auto" style="background: repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 16px 16px"></canvas>
+      <div id="bg-preview" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-mono">
+            <span class="text-slate-500">Backdrop:</span>
+            <button data-bg="checker" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">Transparent</button>
+            <button data-bg="#ffffff" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-900">White</button>
+            <button data-bg="#0f172a" class="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-white">Dark</button>
+            <button data-bg="#2563eb" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white">Blue</button>
+            <input id="bg-custom-color" type="color" value="#10b981" class="w-7 h-7 rounded cursor-pointer" title="Custom Color">
+          </div>
+          <button id="bg-dl" class="${BTN_PRIMARY} hidden !py-1.5 !px-4 !text-xs">Download PNG</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <img id="bg-orig" class="rounded-xl border border-slate-200 dark:border-slate-800 max-h-80 mx-auto object-contain" alt="Original">
+          <canvas id="bg-out" class="rounded-xl border border-slate-200 dark:border-slate-800 max-h-80 mx-auto" style="background: repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 16px 16px"></canvas>
+        </div>
       </div>
-      <button id="bg-dl" class="${BTN_PRIMARY} hidden">Download Transparent PNG</button>
     </div>
   `;
 
@@ -291,6 +373,16 @@ export function renderBgRemover(root) {
 
   dlBtn.addEventListener('click', () => {
     outCanvas.toBlob((blob) => blob && downloadBlob(blob, 'no-background.png'));
+  });
+  root.querySelectorAll('[data-bg]').forEach((b) => {
+    b.addEventListener('click', () => {
+      outCanvas.style.background = b.dataset.bg === 'checker'
+        ? 'repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 16px 16px'
+        : b.dataset.bg;
+    });
+  });
+  root.querySelector('#bg-custom-color').addEventListener('input', (e) => {
+    outCanvas.style.background = e.target.value;
   });
 }
 

@@ -407,7 +407,7 @@ export function renderModelGen(root) {
 }
 
 /* ------------------------------------------------------------------
- * 5. Side-by-Side Text / Code Diff Checker
+ * 5. Side-by-Side Text / Code Diff Checker (Diffchecker.com Style)
  * ------------------------------------------------------------------ */
 export function renderDiffChecker(root) {
   root.innerHTML = `
@@ -415,21 +415,26 @@ export function renderDiffChecker(root) {
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1.5">Original Text</label>
-          <textarea id="diff-a" rows="8" class="${TEXTAREA_CLS}">const version = "1.0.0";\nconst mode = "server";\nconsole.log(version);</textarea>
+          <textarea id="diff-a" rows="7" class="${TEXTAREA_CLS}">const version = "1.0.0";\nconst mode = "server";\nconsole.log(version);</textarea>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1.5">Modified Text</label>
-          <textarea id="diff-b" rows="8" class="${TEXTAREA_CLS}">const version = "2.0.0";\nconst mode = "client-wasm";\nconst offline = true;\nconsole.log(version);</textarea>
+          <textarea id="diff-b" rows="7" class="${TEXTAREA_CLS}">const version = "2.0.0";\nconst mode = "client-wasm";\nconst offline = true;\nconsole.log(version);</textarea>
         </div>
       </div>
-      <button id="diff-btn" class="${BTN_PRIMARY}">Compare Diff</button>
-      <div id="diff-out" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 font-mono text-xs overflow-auto max-h-[380px]"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button id="diff-btn" class="${BTN_PRIMARY}">Compare Side-by-Side</button>
+        <div id="diff-stats" class="flex items-center gap-2 text-xs font-mono"></div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-950/70 font-mono text-xs max-h-[380px] overflow-y-auto">
+        <div id="diff-left" class="border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800"></div>
+        <div id="diff-right"></div>
+      </div>
     </div>
   `;
 
   function computeDiff(aLines, bLines) {
-    const n = aLines.length;
-    const m = bLines.length;
+    const n = aLines.length, m = bLines.length;
     const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
     for (let i = n - 1; i >= 0; i--) {
       for (let j = m - 1; j >= 0; j--) {
@@ -439,12 +444,12 @@ export function renderDiffChecker(root) {
     const res = [];
     let i = 0, j = 0;
     while (i < n && j < m) {
-      if (aLines[i] === bLines[j]) { res.push({ type: 'eq', line: aLines[i] }); i++; j++; }
-      else if (dp[i + 1][j] >= dp[i][j + 1]) { res.push({ type: 'del', line: aLines[i] }); i++; }
-      else { res.push({ type: 'add', line: bLines[j] }); j++; }
+      if (aLines[i] === bLines[j]) { res.push({ type: 'eq', a: aLines[i], b: bLines[j], lnA: i + 1, lnB: j + 1 }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { res.push({ type: 'del', a: aLines[i], b: '', lnA: i + 1, lnB: '' }); i++; }
+      else { res.push({ type: 'add', a: '', b: bLines[j], lnA: '', lnB: j + 1 }); j++; }
     }
-    while (i < n) res.push({ type: 'del', line: aLines[i++] });
-    while (j < m) res.push({ type: 'add', line: bLines[j++] });
+    while (i < n) res.push({ type: 'del', a: aLines[i], b: '', lnA: i + 1, lnB: '' }), i++;
+    while (j < m) res.push({ type: 'add', a: '', b: bLines[j], lnA: '', lnB: j + 1 }), j++;
     return res;
   }
 
@@ -452,10 +457,19 @@ export function renderDiffChecker(root) {
     const a = root.querySelector('#diff-a').value.split('\n');
     const b = root.querySelector('#diff-b').value.split('\n');
     const diff = computeDiff(a, b);
-    root.querySelector('#diff-out').innerHTML = diff.map((d, idx) => {
-      const cls = d.type === 'add' ? 'diff-added' : d.type === 'del' ? 'diff-removed' : 'text-slate-600 dark:text-slate-400';
-      const prefix = d.type === 'add' ? '+' : d.type === 'del' ? '-' : ' ';
-      return `<div class="px-3 py-1 border-b border-slate-200/40 dark:border-slate-800/40 ${cls} whitespace-pre"><span class="opacity-50 select-none mr-3">${String(idx + 1).padStart(3, ' ')}</span><span class="mr-2 font-bold">${prefix}</span>${escapeHtml(d.line)}</div>`;
+    const adds = diff.filter((d) => d.type === 'add').length;
+    const dels = diff.filter((d) => d.type === 'del').length;
+    root.querySelector('#diff-stats').innerHTML = `
+      <span class="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">+${adds} additions</span>
+      <span class="px-2.5 py-1 rounded-lg bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300">-${dels} removals</span>
+    `;
+    root.querySelector('#diff-left').innerHTML = diff.map((d) => {
+      const cls = d.type === 'del' ? 'diff-removed' : d.type === 'add' ? 'opacity-40' : 'text-slate-600 dark:text-slate-400';
+      return `<div class="px-3 py-1 border-b border-slate-200/40 dark:border-slate-800/40 ${cls} whitespace-pre overflow-x-auto"><span class="opacity-50 select-none mr-2 inline-block w-6 text-right">${d.lnA}</span>${d.type === 'del' ? '- ' : '  '}${escapeHtml(d.a)}</div>`;
+    }).join('');
+    root.querySelector('#diff-right').innerHTML = diff.map((d) => {
+      const cls = d.type === 'add' ? 'diff-added' : d.type === 'del' ? 'opacity-40' : 'text-slate-600 dark:text-slate-400';
+      return `<div class="px-3 py-1 border-b border-slate-200/40 dark:border-slate-800/40 ${cls} whitespace-pre overflow-x-auto"><span class="opacity-50 select-none mr-2 inline-block w-6 text-right">${d.lnB}</span>${d.type === 'add' ? '+ ' : '  '}${escapeHtml(d.b)}</div>`;
     }).join('');
   };
 
@@ -470,7 +484,14 @@ export async function renderMarkdownTool(root) {
   root.innerHTML = `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div id="md-stats" class="text-xs font-mono text-slate-500">0 words • 0 chars • 0 lines</div>
+        <div class="flex flex-wrap gap-1">
+          <button data-md-ins="# " class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono font-bold">H1</button>
+          <button data-md-wrap="**" class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-xs font-bold">B</button>
+          <button data-md-wrap="*" class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-xs italic">I</button>
+          <button data-md-wrap="\`" class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">&lt;/&gt;</button>
+          <button data-md-ins="- " class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">List</button>
+          <span id="md-stats" class="text-xs font-mono text-slate-500 ml-2 self-center">0 words • 0 chars</span>
+        </div>
         <div class="flex flex-wrap gap-1.5">
           <button data-case="upper" class="${BTN_SECONDARY} !py-1.5 !px-2.5 !text-xs">UPPER</button>
           <button data-case="lower" class="${BTN_SECONDARY} !py-1.5 !px-2.5 !text-xs">lower</button>
@@ -503,6 +524,22 @@ export async function renderMarkdownTool(root) {
   }
 
   inEl.addEventListener('input', render);
+  root.querySelectorAll('[data-md-wrap]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const w = b.dataset.mdWrap;
+      const s = inEl.selectionStart, e = inEl.selectionEnd;
+      const sel = inEl.value.slice(s, e) || 'text';
+      inEl.setRangeText(`${w}${sel}${w}`, s, e, 'select');
+      render();
+    });
+  });
+  root.querySelectorAll('[data-md-ins]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const s = inEl.selectionStart;
+      inEl.setRangeText(`\n${b.dataset.mdIns}`, s, s, 'end');
+      render();
+    });
+  });
   root.querySelectorAll('[data-case]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const c = btn.dataset.case;
