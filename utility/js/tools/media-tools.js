@@ -74,50 +74,213 @@ export function renderRecorder(root) {
 }
 
 /* ------------------------------------------------------------------
- * 2. Audio / Video Trim, Convert, Compress & GIF (Single-Threaded FFmpeg)
+ * 2. Audio / Video Trim, Convert, Compress & GIF (Interactive Timeline + FFmpeg)
  * ------------------------------------------------------------------ */
 export function renderFfmpegSuite(root) {
   root.innerHTML = `
-    <div class="space-y-4">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div>
-          <label class="block text-xs text-slate-500 mb-1">Operation</label>
-          <select id="ff-op" class="${INPUT_CLS}">
-            <option value="mp3">Extract / Convert to MP3</option>
-            <option value="wav">Extract / Convert to WAV</option>
-            <option value="mp4-compress">Compress Video (WhatsApp/Discord)</option>
-            <option value="gif">Convert Video to GIF</option>
-            <option value="trim">Trim Clip (MP4 Copy)</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs text-slate-500 mb-1">Start Time (sec, optional)</label>
-          <input id="ff-start" type="number" min="0" value="0" class="${INPUT_CLS}">
-        </div>
-        <div>
-          <label class="block text-xs text-slate-500 mb-1">Duration (sec, optional)</label>
-          <input id="ff-dur" type="number" min="0" placeholder="Full" class="${INPUT_CLS}">
-        </div>
-      </div>
+    <div class="space-y-5">
       <div id="ff-drop" class="dropzone rounded-2xl p-8 text-center cursor-pointer">
-        <p class="font-semibold text-sm">Drop an Audio or Video file to process with single-threaded FFmpeg.wasm</p>
-        <p class="text-xs text-slate-500 mt-1">Works on GitHub Pages without Cross-Origin Isolation headers</p>
+        <p class="font-semibold text-sm">Drop an Audio or Video file to preview, trim with mouse & convert</p>
+        <p class="text-xs text-slate-500 mt-1">Single-threaded FFmpeg.wasm • 100% local in your browser</p>
         <input id="ff-file" type="file" accept="audio/*,video/*" class="hidden">
       </div>
-      <div id="ff-file-card" class="hidden p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-        <div class="flex items-center justify-between text-xs font-mono">
-          <span id="ff-file-name" class="font-bold truncate"></span>
-          <span id="ff-file-size" class="text-slate-500 shrink-0 ml-2"></span>
+
+      <div id="ff-work" class="hidden space-y-4">
+        <!-- File Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="ff-file-name" class="font-bold truncate"></span>
+            <span id="ff-file-size" class="text-slate-500 shrink-0"></span>
+          </div>
+          <button id="ff-change" class="${BTN_SECONDARY} !py-1 !px-2.5 !text-xs">Change File</button>
         </div>
-        <video id="ff-media-prev" controls class="hidden w-full max-h-48 rounded-xl bg-black"></video>
-        <audio id="ff-audio-prev" controls class="hidden w-full"></audio>
+
+        <!-- Media Player -->
+        <div class="rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 p-2">
+          <video id="ff-media-prev" controls class="hidden w-full max-h-[380px] mx-auto rounded-xl"></video>
+          <audio id="ff-audio-prev" controls class="hidden w-full my-3"></audio>
+        </div>
+
+        <!-- Interactive Mouse Trim Timeline -->
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <span class="font-bold text-slate-700 dark:text-slate-200">Drag Handles to Trim</span>
+            <span id="ff-range-label" class="text-blue-600 dark:text-blue-400">00:00.0 — 00:00.0 (0.0s)</span>
+          </div>
+
+          <!-- Timeline Track -->
+          <div id="ff-track" class="relative h-10 rounded-xl bg-slate-200 dark:bg-slate-800 select-none touch-none cursor-pointer overflow-visible">
+            <div id="ff-sel-bar" class="absolute top-0 bottom-0 bg-blue-500/35 border-y-2 border-blue-500 pointer-events-none"></div>
+            <div id="ff-playhead" class="absolute top-0 bottom-0 w-0.5 bg-rose-500 pointer-events-none" style="left:0%"></div>
+            <div id="ff-handle-in" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-9 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center cursor-ew-resize shadow-md text-[10px] font-bold" title="Drag Start">‹</div>
+            <div id="ff-handle-out" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-9 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center cursor-ew-resize shadow-md text-[10px] font-bold" title="Drag End">›</div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="ff-set-in" class="${BTN_SECONDARY} !py-1.5 !px-3 !text-xs">Set In (Playhead)</button>
+            <button id="ff-set-out" class="${BTN_SECONDARY} !py-1.5 !px-3 !text-xs">Set Out (Playhead)</button>
+            <button id="ff-play-sel" class="${BTN_SECONDARY} !py-1.5 !px-3 !text-xs">▶ Preview Selection</button>
+            <div class="flex items-center gap-1.5 ml-auto text-xs font-mono">
+              <span>Start:</span>
+              <input id="ff-start" type="number" min="0" step="0.1" value="0" class="${INPUT_CLS} !w-20 !py-1 !px-2 !text-xs text-center">
+              <span>End:</span>
+              <input id="ff-end" type="number" min="0" step="0.1" value="0" class="${INPUT_CLS} !w-20 !py-1 !px-2 !text-xs text-center">
+            </div>
+          </div>
+        </div>
+
+        <!-- Export Controls -->
+        <div class="flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
+          <select id="ff-op" class="${INPUT_CLS} !w-auto flex-1 min-w-[200px]">
+            <option value="trim">Trim Clip (Fast Stream Copy)</option>
+            <option value="mp4-compress">Trim & Compress Video (WhatsApp / Discord)</option>
+            <option value="mp3">Extract / Convert to MP3</option>
+            <option value="wav">Extract / Convert to WAV</option>
+            <option value="gif">Convert Selection to GIF</option>
+          </select>
+          <button id="ff-export" class="${BTN_PRIMARY}">Process & Export</button>
+        </div>
+
+        <div id="ff-bar-wrap" class="hidden w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div id="ff-bar" class="h-full bg-blue-600 transition-all" style="width:0%"></div>
+        </div>
+        <div id="ff-status" class="text-xs font-mono text-blue-600 dark:text-blue-400"></div>
       </div>
-      <div id="ff-status" class="text-xs font-mono text-blue-600 dark:text-blue-400"></div>
     </div>
   `;
 
   let ffmpeg = null;
+  let currentFile = null;
+  let mediaEl = null;
+  let totalDur = 0;
+  let inTime = 0;
+  let outTime = 0;
+  let draggingHandle = null;
+  let previewStopRaf = null;
+
+  const dropEl = root.querySelector('#ff-drop');
+  const workEl = root.querySelector('#ff-work');
+  const vPrev = root.querySelector('#ff-media-prev');
+  const aPrev = root.querySelector('#ff-audio-prev');
+  const track = root.querySelector('#ff-track');
+  const selBar = root.querySelector('#ff-sel-bar');
+  const playhead = root.querySelector('#ff-playhead');
+  const hIn = root.querySelector('#ff-handle-in');
+  const hOut = root.querySelector('#ff-handle-out');
+  const startInput = root.querySelector('#ff-start');
+  const endInput = root.querySelector('#ff-end');
+  const rangeLabel = root.querySelector('#ff-range-label');
   const status = root.querySelector('#ff-status');
+  const barWrap = root.querySelector('#ff-bar-wrap');
+  const bar = root.querySelector('#ff-bar');
+
+  const fmtTime = (s) => {
+    const m = Math.floor(s / 60);
+    const sec = (s % 60).toFixed(1).padStart(4, '0');
+    return `${String(m).padStart(2, '0')}:${sec}`;
+  };
+
+  function syncTimelineUi() {
+    if (!totalDur) return;
+    inTime = Math.max(0, Math.min(inTime, outTime - 0.1));
+    outTime = Math.min(totalDur, Math.max(outTime, inTime + 0.1));
+    const leftPct = (inTime / totalDur) * 100;
+    const rightPct = (outTime / totalDur) * 100;
+    hIn.style.left = `${leftPct}%`;
+    hOut.style.left = `${rightPct}%`;
+    selBar.style.left = `${leftPct}%`;
+    selBar.style.width = `${rightPct - leftPct}%`;
+    startInput.value = inTime.toFixed(1);
+    endInput.value = outTime.toFixed(1);
+    rangeLabel.textContent = `${fmtTime(inTime)} — ${fmtTime(outTime)} (${(outTime - inTime).toFixed(1)}s)`;
+  }
+
+  function pointerToTime(e) {
+    const rect = track.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const ratio = Math.max(0, Math.min(1, (cx - rect.left) / rect.width));
+    return ratio * totalDur;
+  }
+
+  hIn.addEventListener('pointerdown', (e) => { e.stopPropagation(); draggingHandle = 'in'; hIn.setPointerCapture(e.pointerId); });
+  hOut.addEventListener('pointerdown', (e) => { e.stopPropagation(); draggingHandle = 'out'; hOut.setPointerCapture(e.pointerId); });
+
+  track.addEventListener('pointerdown', (e) => {
+    if (!mediaEl || !totalDur || draggingHandle) return;
+    mediaEl.currentTime = pointerToTime(e);
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!draggingHandle || !totalDur) return;
+    const t = pointerToTime(e);
+    if (draggingHandle === 'in') {
+      inTime = Math.min(t, outTime - 0.2);
+      if (mediaEl) mediaEl.currentTime = inTime;
+    } else {
+      outTime = Math.max(t, inTime + 0.2);
+      if (mediaEl) mediaEl.currentTime = outTime;
+    }
+    syncTimelineUi();
+  });
+  window.addEventListener('pointerup', () => { draggingHandle = null; });
+
+  startInput.addEventListener('change', () => { inTime = Number(startInput.value) || 0; syncTimelineUi(); if (mediaEl) mediaEl.currentTime = inTime; });
+  endInput.addEventListener('change', () => { outTime = Number(endInput.value) || totalDur; syncTimelineUi(); if (mediaEl) mediaEl.currentTime = outTime; });
+
+  root.querySelector('#ff-set-in').addEventListener('click', () => {
+    if (!mediaEl) return;
+    inTime = Math.min(mediaEl.currentTime, outTime - 0.2);
+    syncTimelineUi();
+  });
+  root.querySelector('#ff-set-out').addEventListener('click', () => {
+    if (!mediaEl) return;
+    outTime = Math.max(mediaEl.currentTime, inTime + 0.2);
+    syncTimelineUi();
+  });
+
+  root.querySelector('#ff-play-sel').addEventListener('click', () => {
+    if (!mediaEl) return;
+    cancelAnimationFrame(previewStopRaf);
+    mediaEl.currentTime = inTime;
+    mediaEl.play();
+    const watch = () => {
+      if (!mediaEl || mediaEl.paused) return;
+      if (mediaEl.currentTime >= outTime) { mediaEl.pause(); return; }
+      previewStopRaf = requestAnimationFrame(watch);
+    };
+    previewStopRaf = requestAnimationFrame(watch);
+  });
+
+  function bindMediaEvents(el) {
+    el.ontimeupdate = () => {
+      if (totalDur) playhead.style.left = `${(el.currentTime / totalDur) * 100}%`;
+    };
+    el.onloadedmetadata = () => {
+      totalDur = el.duration || 10;
+      inTime = 0;
+      outTime = totalDur;
+      syncTimelineUi();
+    };
+  }
+
+  bindDropzone(dropEl, root.querySelector('#ff-file'), ([file]) => {
+    if (!file) return;
+    currentFile = file;
+    root.querySelector('#ff-file-name').textContent = file.name;
+    root.querySelector('#ff-file-size').textContent = formatBytes(file.size);
+    const objUrl = URL.createObjectURL(file);
+    const isVideo = file.type.startsWith('video/');
+    vPrev.classList.toggle('hidden', !isVideo);
+    aPrev.classList.toggle('hidden', isVideo);
+    mediaEl = isVideo ? vPrev : aPrev;
+    mediaEl.src = objUrl;
+    bindMediaEvents(mediaEl);
+    dropEl.classList.add('hidden');
+    workEl.classList.remove('hidden');
+    status.textContent = '';
+  });
+
+  root.querySelector('#ff-change').addEventListener('click', () => root.querySelector('#ff-file').click());
 
   async function getFfmpeg() {
     if (ffmpeg) return ffmpeg;
@@ -126,7 +289,11 @@ export function renderFfmpegSuite(root) {
     const { toBlobURL } = await import('https://esm.sh/@ffmpeg/util@0.12.1');
     const inst = new FFmpeg();
     inst.on('progress', ({ progress }) => {
-      if (progress >= 0 && progress <= 1) status.textContent = `Processing: ${Math.round(progress * 100)}%`;
+      if (progress >= 0 && progress <= 1) {
+        const pct = Math.round(progress * 100);
+        bar.style.width = `${pct}%`;
+        status.textContent = `Processing: ${pct}%`;
+      }
     });
     const base = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
     await inst.load({
@@ -137,30 +304,22 @@ export function renderFfmpegSuite(root) {
     return ffmpeg;
   }
 
-  bindDropzone(root.querySelector('#ff-drop'), root.querySelector('#ff-file'), async ([file]) => {
-    if (!file) return;
-    const card = root.querySelector('#ff-file-card');
-    const vPrev = root.querySelector('#ff-media-prev');
-    const aPrev = root.querySelector('#ff-audio-prev');
-    root.querySelector('#ff-file-name').textContent = file.name;
-    root.querySelector('#ff-file-size').textContent = formatBytes(file.size);
-    const objUrl = URL.createObjectURL(file);
-    vPrev.classList.toggle('hidden', !file.type.startsWith('video/'));
-    aPrev.classList.toggle('hidden', file.type.startsWith('video/'));
-    if (file.type.startsWith('video/')) vPrev.src = objUrl;
-    else aPrev.src = objUrl;
-    card.classList.remove('hidden');
-
+  root.querySelector('#ff-export').addEventListener('click', async () => {
+    if (!currentFile) return;
     try {
+      barWrap.classList.remove('hidden');
+      bar.style.width = '0%';
       const ff = await getFfmpeg();
       const { fetchFile } = await import('https://esm.sh/@ffmpeg/util@0.12.1');
-      const inName = 'input' + (file.name.match(/\.[^.]+$/)?.[0] || '.mp4');
-      await ff.writeFile(inName, await fetchFile(file));
+      const ext = currentFile.name.match(/\.[^.]+$/)?.[0] || '.mp4';
+      const inName = 'input' + ext;
+      await ff.writeFile(inName, await fetchFile(currentFile));
 
       const op = root.querySelector('#ff-op').value;
-      const start = Number(root.querySelector('#ff-start').value) || 0;
-      const dur = Number(root.querySelector('#ff-dur').value) || 0;
-      const timeArgs = [...(start > 0 ? ['-ss', String(start)] : []), ...(dur > 0 ? ['-t', String(dur)] : [])];
+      const dur = Math.max(0.1, outTime - inTime);
+      const timeArgs = (inTime > 0 || outTime < totalDur - 0.1)
+        ? ['-ss', inTime.toFixed(2), '-t', dur.toFixed(2)]
+        : [];
 
       let outName = 'output.mp4';
       let mime = 'video/mp4';
@@ -179,7 +338,7 @@ export function renderFfmpegSuite(root) {
         outName = 'output.gif'; mime = 'image/gif';
         args = [...timeArgs, '-i', inName, '-vf', 'fps=12,scale=480:-1:flags=lanczos', outName];
       } else {
-        outName = 'trimmed.mp4'; mime = 'video/mp4';
+        outName = `trimmed${ext}`; mime = currentFile.type || 'video/mp4';
         args = [...timeArgs, '-i', inName, '-c', 'copy', outName];
       }
 
@@ -188,7 +347,9 @@ export function renderFfmpegSuite(root) {
       const data = await ff.readFile(outName);
       const blob = new Blob([data.buffer], { type: mime });
       downloadBlob(blob, outName);
-      status.textContent = `Done! ${formatBytes(file.size)} → ${formatBytes(blob.size)}`;
+      bar.style.width = '100%';
+      status.textContent = `Done! ${formatBytes(currentFile.size)} → ${formatBytes(blob.size)}`;
+      toast(`Exported ${outName}`);
     } catch (err) {
       status.textContent = `Error: ${err.message}`;
     }
