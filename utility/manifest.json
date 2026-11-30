@@ -1,0 +1,22 @@
+{
+  "name": "DT Utilities — Private Client-Side Toolkit",
+  "short_name": "DT Utilities",
+  "description": "100% client-side PDF, Image, Audio/Video, and Developer utilities running locally in your browser via WebAssembly & WebGPU.",
+  "start_url": "/utility/",
+  "scope": "/utility/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "../img/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../img/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
