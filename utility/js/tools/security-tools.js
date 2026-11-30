@@ -37,6 +37,7 @@ export function renderFileEncryptor(root) {
 
   bindDropzone(root.querySelector('#enc-drop'), root.querySelector('#enc-file'), async ([file]) => {
     if (!file) return;
+    status.textContent = `Loaded: ${file.name} (${formatBytes(file.size)})`;
     const pass = root.querySelector('#enc-pass').value;
     if (!pass) return toast('Enter a password first', true);
     const mode = root.querySelector('#enc-mode').value;
@@ -97,6 +98,7 @@ export function renderSteganography(root) {
         <p class="font-semibold text-sm">Drop a PNG/JPG to hide text, or a stego PNG to extract</p>
         <input id="sg-file" type="file" accept="image/*" class="hidden">
       </div>
+      <div id="sg-file-info" class="hidden text-xs font-mono text-slate-500"></div>
       <div id="sg-out" class="text-xs font-mono p-3 rounded-xl bg-slate-100 dark:bg-slate-900 hidden break-all"></div>
     </div>
   `;
@@ -105,6 +107,9 @@ export function renderSteganography(root) {
 
   bindDropzone(root.querySelector('#sg-drop'), root.querySelector('#sg-file'), async ([file]) => {
     if (!file) return;
+    const fInfo = root.querySelector('#sg-file-info');
+    fInfo.textContent = `Loaded: ${file.name} (${formatBytes(file.size)})`;
+    fInfo.classList.remove('hidden');
     const bmp = await createImageBitmap(file);
     const c = document.createElement('canvas');
     c.width = bmp.width; c.height = bmp.height;

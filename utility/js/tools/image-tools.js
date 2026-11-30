@@ -351,6 +351,10 @@ export function renderPaletteAndIcons(root) {
         <input id="pi-file" type="file" accept="image/*" class="hidden">
       </div>
       <div id="pi-result" class="hidden space-y-5">
+        <div class="flex items-center gap-3">
+          <img id="pi-thumb" class="w-16 h-16 rounded-xl object-contain border border-slate-200 dark:border-slate-800 bg-white p-1" alt="Uploaded icon">
+          <span id="pi-file-info" class="text-xs font-mono text-slate-500"></span>
+        </div>
         <div>
           <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Extracted Dominant Colors (click to copy)</h3>
           <div id="pi-swatches" class="flex flex-wrap gap-3"></div>
@@ -367,6 +371,8 @@ export function renderPaletteAndIcons(root) {
 
   bindDropzone(root.querySelector('#pi-drop'), root.querySelector('#pi-file'), async ([file]) => {
     if (!file) return;
+    root.querySelector('#pi-thumb').src = URL.createObjectURL(file);
+    root.querySelector('#pi-file-info').textContent = `${file.name} (${formatBytes(file.size)})`;
     currentBmp = await createImageBitmap(file);
     const c = document.createElement('canvas');
     c.width = 48; c.height = 48;

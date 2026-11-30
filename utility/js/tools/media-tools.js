@@ -104,6 +104,14 @@ export function renderFfmpegSuite(root) {
         <p class="text-xs text-slate-500 mt-1">Works on GitHub Pages without Cross-Origin Isolation headers</p>
         <input id="ff-file" type="file" accept="audio/*,video/*" class="hidden">
       </div>
+      <div id="ff-file-card" class="hidden p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-xs font-mono">
+          <span id="ff-file-name" class="font-bold truncate"></span>
+          <span id="ff-file-size" class="text-slate-500 shrink-0 ml-2"></span>
+        </div>
+        <video id="ff-media-prev" controls class="hidden w-full max-h-48 rounded-xl bg-black"></video>
+        <audio id="ff-audio-prev" controls class="hidden w-full"></audio>
+      </div>
       <div id="ff-status" class="text-xs font-mono text-blue-600 dark:text-blue-400"></div>
     </div>
   `;
@@ -131,6 +139,18 @@ export function renderFfmpegSuite(root) {
 
   bindDropzone(root.querySelector('#ff-drop'), root.querySelector('#ff-file'), async ([file]) => {
     if (!file) return;
+    const card = root.querySelector('#ff-file-card');
+    const vPrev = root.querySelector('#ff-media-prev');
+    const aPrev = root.querySelector('#ff-audio-prev');
+    root.querySelector('#ff-file-name').textContent = file.name;
+    root.querySelector('#ff-file-size').textContent = formatBytes(file.size);
+    const objUrl = URL.createObjectURL(file);
+    vPrev.classList.toggle('hidden', !file.type.startsWith('video/'));
+    aPrev.classList.toggle('hidden', file.type.startsWith('video/'));
+    if (file.type.startsWith('video/')) vPrev.src = objUrl;
+    else aPrev.src = objUrl;
+    card.classList.remove('hidden');
+
     try {
       const ff = await getFfmpeg();
       const { fetchFile } = await import('https://esm.sh/@ffmpeg/util@0.12.1');
@@ -186,6 +206,13 @@ export function renderWhisperTool(root) {
         <p class="text-xs text-slate-500 mt-1">Runs Xenova/whisper-tiny in your browser via WebGPU / Wasm</p>
         <input id="wh-file" type="file" accept="audio/*,video/*" class="hidden">
       </div>
+      <div id="wh-file-card" class="hidden p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-xs font-mono">
+          <span id="wh-file-name" class="font-bold truncate"></span>
+          <span id="wh-file-size" class="text-slate-500 shrink-0 ml-2"></span>
+        </div>
+        <audio id="wh-audio-prev" controls class="w-full"></audio>
+      </div>
       <div id="wh-status" class="text-xs font-mono text-blue-600 dark:text-blue-400"></div>
       <textarea id="wh-out" rows="10" class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 font-mono text-xs sm:text-sm" placeholder="Transcript will appear here..."></textarea>
       <div class="flex gap-2">
@@ -212,6 +239,11 @@ export function renderWhisperTool(root) {
 
   bindDropzone(root.querySelector('#wh-drop'), root.querySelector('#wh-file'), async ([file]) => {
     if (!file) return;
+    root.querySelector('#wh-file-name').textContent = file.name;
+    root.querySelector('#wh-file-size').textContent = formatBytes(file.size);
+    root.querySelector('#wh-audio-prev').src = URL.createObjectURL(file);
+    root.querySelector('#wh-file-card').classList.remove('hidden');
+
     try {
       status.textContent = 'Decoding audio to 16 kHz PCM...';
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
