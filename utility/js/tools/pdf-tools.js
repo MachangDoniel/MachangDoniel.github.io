@@ -348,8 +348,8 @@ export async function renderPdfWatermark(root) {
               <button id="wm-next" class="${BTN_SECONDARY} !py-1 !px-2.5 !text-xs">Next</button>
             </div>
           </div>
-          <div class="p-4 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-auto max-h-[560px] text-center">
-            <canvas id="wm-canvas" class="inline-block shadow-lg bg-white rounded max-w-full max-h-[500px] w-auto h-auto"></canvas>
+          <div class="p-4 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-auto max-h-[580px] text-center">
+            <canvas id="wm-canvas" class="inline-block shadow-lg bg-white rounded"></canvas>
           </div>
         </div>
       </div>
@@ -425,7 +425,9 @@ export async function renderPdfWatermark(root) {
     const vp = page.getViewport({ scale: PREVIEW_SCALE });
     canvas.width = vp.width;
     canvas.height = vp.height;
-    canvas.style.aspectRatio = `${vp.width} / ${vp.height}`;
+    canvas.style.width = '100%';
+    canvas.style.maxWidth = `${Math.round(520 * (vp.width / vp.height))}px`;
+    canvas.style.height = 'auto';
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
     baseImg = ctx.getImageData(0, 0, canvas.width, canvas.height);
     drawPreviewOverlay();
