@@ -57,11 +57,11 @@ export function renderDocScanner(root) {
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div>
             <p class="text-xs font-mono text-slate-500 mb-1.5">Drag the 4 blue corner handles onto the document edges:</p>
-            <canvas id="ds-src" class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 touch-none"></canvas>
+            <canvas id="ds-src" class="w-full h-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 touch-none"></canvas>
           </div>
           <div>
             <p class="text-xs font-mono text-slate-500 mb-1.5">Rectified Scan Preview:</p>
-            <canvas id="ds-out" class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white"></canvas>
+            <canvas id="ds-out" class="max-w-full h-auto mx-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white"></canvas>
           </div>
         </div>
       </div>
@@ -221,7 +221,7 @@ export function renderSignatureExtractor(root) {
         <p class="font-semibold text-sm">Drop a photo of a handwritten signature on white paper</p>
         <input id="sig-file" type="file" accept="image/*" class="hidden">
       </div>
-      <canvas id="sig-canvas" class="hidden max-h-80 mx-auto rounded-xl border border-slate-200 dark:border-slate-800" style="background: repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 16px 16px"></canvas>
+      <canvas id="sig-canvas" class="hidden max-w-full max-h-80 w-auto h-auto mx-auto rounded-xl border border-slate-200 dark:border-slate-800" style="background: repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 16px 16px"></canvas>
     </div>
   `;
 

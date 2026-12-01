@@ -68,8 +68,8 @@ export async function renderPdfOrganize(root) {
             <span id="pdf-zoom-title" class="text-sm font-mono font-bold">Page Preview</span>
             <button id="pdf-zoom-close" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Close</button>
           </div>
-          <div class="flex-1 overflow-auto p-4 bg-slate-100 dark:bg-slate-950 flex justify-center">
-            <canvas id="pdf-zoom-canvas" class="shadow-xl bg-white max-w-full h-auto"></canvas>
+          <div class="flex-1 overflow-auto p-4 bg-slate-100 dark:bg-slate-950 text-center">
+            <canvas id="pdf-zoom-canvas" class="shadow-xl bg-white max-w-full w-auto h-auto mx-auto rounded"></canvas>
           </div>
         </div>
       </div>
@@ -130,6 +130,7 @@ export async function renderPdfOrganize(root) {
     const vp = page.getViewport({ scale: 1.6, rotation: (page.rotate + p.rot) % 360 });
     zoomCanvas.width = vp.width;
     zoomCanvas.height = vp.height;
+    zoomCanvas.style.aspectRatio = `${vp.width} / ${vp.height}`;
     await page.render({ canvasContext: zoomCanvas.getContext('2d'), viewport: vp }).promise;
   }
 
@@ -288,7 +289,7 @@ export async function renderPdfOrganize(root) {
 }
 
 /* ------------------------------------------------------------------
- * 2. PDF Watermark, Page Numbers & Flatten (with Live Visual Preview)
+ * 2. PDF Watermark, Page Numbers & Flatten (Distortion-Free Preview)
  * ------------------------------------------------------------------ */
 export async function renderPdfWatermark(root) {
   root.innerHTML = `
@@ -300,11 +301,32 @@ export async function renderPdfWatermark(root) {
 
       <div id="wm-work" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div class="space-y-3">
-          <div id="wm-file-info" class="p-3 rounded-xl bg-slate-100 dark:bg-slate-900 text-xs font-mono"></div>
+          <div id="wm-file-info" class="p-3 rounded-xl bg-slate-100 dark:bg-slate-900 text-xs font-mono flex items-center justify-between gap-2">
+            <span id="wm-file-label" class="truncate"></span>
+            <button id="wm-change" class="text-blue-600 dark:text-blue-400 shrink-0 hover:underline">Change</button>
+          </div>
           <div>
             <label class="block text-xs text-slate-500 mb-1">Watermark Text</label>
             <input id="wm-text" type="text" value="CONFIDENTIAL" class="${INPUT_CLS}">
           </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">Position</label>
+              <select id="wm-pos" class="${INPUT_CLS} !py-2 text-xs">
+                <option value="diagonal">Center Diagonal</option>
+                <option value="tiled">Tiled Grid (3×3)</option>
+                <option value="header">Top Header</option>
+                <option value="footer">Bottom Footer</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">Color</label>
+              <input id="wm-color" type="color" value="#64748b" class="w-full h-9 rounded-xl cursor-pointer border border-slate-200 dark:border-slate-800">
+            </div>
+          </div>
+          <label class="block text-xs text-slate-500">Font Size: <span id="wm-size-val">48</span>px
+            <input id="wm-size" type="range" min="14" max="110" step="2" value="48" class="w-full mt-1">
+          </label>
           <label class="block text-xs text-slate-500">Opacity: <span id="wm-op-val">0.28</span>
             <input id="wm-op" type="range" min="0.08" max="0.85" step="0.04" value="0.28" class="w-full mt-1">
           </label>
@@ -319,53 +341,77 @@ export async function renderPdfWatermark(root) {
 
         <div class="lg:col-span-2 space-y-2">
           <div class="flex items-center justify-between text-xs font-mono">
-            <span class="text-slate-500">Live Preview</span>
+            <span class="text-slate-500">Live Preview (Exact Aspect Ratio)</span>
             <div class="flex items-center gap-2">
               <button id="wm-prev" class="${BTN_SECONDARY} !py-1 !px-2.5 !text-xs">Prev</button>
               <span id="wm-pnum">Page 1</span>
               <button id="wm-next" class="${BTN_SECONDARY} !py-1 !px-2.5 !text-xs">Next</button>
             </div>
           </div>
-          <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex justify-center overflow-auto max-h-[520px]">
-            <canvas id="wm-canvas" class="shadow-lg bg-white max-w-full h-auto"></canvas>
+          <div class="p-4 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-auto max-h-[560px] text-center">
+            <canvas id="wm-canvas" class="inline-block shadow-lg bg-white rounded max-w-full max-h-[500px] w-auto h-auto"></canvas>
           </div>
         </div>
       </div>
     </div>
   `;
 
-  let fileBuf = null;
-  let jsDoc = null;
-  let curPage = 1;
-  let baseImg = null;
-  let fileName = 'watermarked.pdf';
+  let fileBuf = null, jsDoc = null, curPage = 1, baseImg = null, fileName = 'watermarked.pdf';
+  let pagePtW = 595, pagePtH = 842;
+  const PREVIEW_SCALE = 1.4;
   const canvas = root.querySelector('#wm-canvas');
   const ctx = canvas.getContext('2d');
+
+  const hexToRgb01 = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+  };
 
   function drawPreviewOverlay() {
     if (!baseImg) return;
     ctx.putImageData(baseImg, 0, 0);
     const text = root.querySelector('#wm-text').value.trim();
+    const pos = root.querySelector('#wm-pos').value;
+    const color = root.querySelector('#wm-color').value;
+    const fontSize = Number(root.querySelector('#wm-size').value) * PREVIEW_SCALE;
     const opacity = Number(root.querySelector('#wm-op').value);
     const addNums = root.querySelector('#wm-nums').checked;
 
     if (text) {
       ctx.save();
       ctx.globalAlpha = opacity;
-      ctx.fillStyle = '#64748b';
-      ctx.font = `bold ${Math.round(Math.min(canvas.width, canvas.height) * 0.08)}px sans-serif`;
-      ctx.translate(canvas.width * 0.5, canvas.height * 0.5);
-      ctx.rotate(-35 * Math.PI / 180);
+      ctx.fillStyle = color;
+      ctx.font = `bold ${fontSize}px Helvetica, Arial, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(text, 0, 0);
+      ctx.textBaseline = 'middle';
+
+      if (pos === 'diagonal') {
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(-35 * Math.PI / 180);
+        ctx.fillText(text, 0, 0);
+      } else if (pos === 'tiled') {
+        for (let r = 0.2; r <= 0.85; r += 0.3) {
+          for (let c = 0.2; c <= 0.85; c += 0.3) {
+            ctx.save();
+            ctx.translate(canvas.width * c, canvas.height * r);
+            ctx.rotate(-35 * Math.PI / 180);
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+          }
+        }
+      } else if (pos === 'header') {
+        ctx.fillText(text, canvas.width / 2, 28 * PREVIEW_SCALE);
+      } else {
+        ctx.fillText(text, canvas.width / 2, canvas.height - 34 * PREVIEW_SCALE);
+      }
       ctx.restore();
     }
     if (addNums) {
       ctx.save();
       ctx.fillStyle = '#475569';
-      ctx.font = 'bold 14px sans-serif';
+      ctx.font = `bold ${10 * PREVIEW_SCALE}px Helvetica, Arial, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(`${curPage} / ${jsDoc.numPages}`, canvas.width / 2, canvas.height - 20);
+      ctx.fillText(`${curPage} / ${jsDoc.numPages}`, canvas.width / 2, canvas.height - 16 * PREVIEW_SCALE);
       ctx.restore();
     }
   }
@@ -374,8 +420,12 @@ export async function renderPdfWatermark(root) {
     curPage = num;
     root.querySelector('#wm-pnum').textContent = `Page ${num} / ${jsDoc.numPages}`;
     const page = await jsDoc.getPage(num);
-    const vp = page.getViewport({ scale: 1.1 });
-    canvas.width = vp.width; canvas.height = vp.height;
+    const baseVp = page.getViewport({ scale: 1 });
+    pagePtW = baseVp.width; pagePtH = baseVp.height;
+    const vp = page.getViewport({ scale: PREVIEW_SCALE });
+    canvas.width = vp.width;
+    canvas.height = vp.height;
+    canvas.style.aspectRatio = `${vp.width} / ${vp.height}`;
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
     baseImg = ctx.getImageData(0, 0, canvas.width, canvas.height);
     drawPreviewOverlay();
@@ -387,13 +437,21 @@ export async function renderPdfWatermark(root) {
     fileName = file.name.replace(/\.pdf$/i, '') + '_stamped.pdf';
     const pdfjs = await getPdfJs();
     jsDoc = await pdfjs.getDocument({ data: fileBuf.slice(0) }).promise;
-    root.querySelector('#wm-file-info').textContent = `${file.name} • ${jsDoc.numPages} pages • ${formatBytes(file.size)}`;
+    root.querySelector('#wm-file-label').textContent = `${file.name} • ${jsDoc.numPages} pages • ${formatBytes(file.size)}`;
+    root.querySelector('#wm-drop').classList.add('hidden');
     root.querySelector('#wm-work').classList.remove('hidden');
     await loadPage(1);
   });
 
-  root.querySelector('#wm-text').addEventListener('input', drawPreviewOverlay);
-  root.querySelector('#wm-nums').addEventListener('change', drawPreviewOverlay);
+  root.querySelector('#wm-change').addEventListener('click', () => root.querySelector('#wm-file').click());
+  ['#wm-text', '#wm-pos', '#wm-color', '#wm-nums'].forEach((s) => {
+    root.querySelector(s).addEventListener('input', drawPreviewOverlay);
+    root.querySelector(s).addEventListener('change', drawPreviewOverlay);
+  });
+  root.querySelector('#wm-size').addEventListener('input', (e) => {
+    root.querySelector('#wm-size-val').textContent = e.target.value;
+    drawPreviewOverlay();
+  });
   root.querySelector('#wm-op').addEventListener('input', (e) => {
     root.querySelector('#wm-op-val').textContent = e.target.value;
     drawPreviewOverlay();
@@ -406,6 +464,9 @@ export async function renderPdfWatermark(root) {
     const doc = await PDFDocument.load(fileBuf);
     const font = await doc.embedFont(StandardFonts.HelveticaBold);
     const wmText = root.querySelector('#wm-text').value.trim();
+    const pos = root.querySelector('#wm-pos').value;
+    const [r, g, b] = hexToRgb01(root.querySelector('#wm-color').value);
+    const size = Number(root.querySelector('#wm-size').value);
     const opacity = Number(root.querySelector('#wm-op').value);
     const addNums = root.querySelector('#wm-nums').checked;
     const flatten = root.querySelector('#wm-flat').checked;
@@ -415,14 +476,27 @@ export async function renderPdfWatermark(root) {
     doc.getPages().forEach((page, i) => {
       const { width, height } = page.getSize();
       if (wmText) {
-        page.drawText(wmText, {
-          x: width * 0.2, y: height * 0.45,
-          size: Math.min(width, height) * 0.08, font,
-          color: rgb(0.55, 0.55, 0.55), opacity, rotate: degrees(35)
-        });
+        const textW = font.widthOfTextAtSize(wmText, size);
+        const drawCentered = (cx, cy, rotDeg) => {
+          const rad = (rotDeg * Math.PI) / 180;
+          page.drawText(wmText, {
+            x: cx - (textW / 2) * Math.cos(rad),
+            y: cy - (textW / 2) * Math.sin(rad),
+            size, font, color: rgb(r, g, b), opacity, rotate: degrees(rotDeg)
+          });
+        };
+        if (pos === 'diagonal') drawCentered(width / 2, height / 2, 35);
+        else if (pos === 'tiled') {
+          for (let ry = 0.2; ry <= 0.85; ry += 0.3) {
+            for (let cx = 0.2; cx <= 0.85; cx += 0.3) drawCentered(width * cx, height * ry, 35);
+          }
+        } else if (pos === 'header') drawCentered(width / 2, height - 32, 0);
+        else drawCentered(width / 2, 34, 0);
       }
       if (addNums) {
-        page.drawText(`${i + 1} / ${total}`, { x: width / 2 - 15, y: 20, size: 10, font, color: rgb(0.35, 0.35, 0.35) });
+        const numText = `${i + 1} / ${total}`;
+        const nw = font.widthOfTextAtSize(numText, 10);
+        page.drawText(numText, { x: (width - nw) / 2, y: 14, size: 10, font, color: rgb(0.3, 0.35, 0.42) });
       }
     });
     downloadBlob(new Blob([await doc.save()], { type: 'application/pdf' }), fileName);
@@ -623,8 +697,8 @@ export async function renderPdfRedact(root) {
           <button id="rd-export" class="${BTN_PRIMARY}">Burn Redactions & Export PDF</button>
         </div>
         <p class="text-xs text-slate-500">Click and drag on the page below to draw permanent black redaction boxes.</p>
-        <div class="overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-100 dark:bg-slate-950 p-2">
-          <canvas id="rd-canvas" class="mx-auto cursor-crosshair shadow-md bg-white"></canvas>
+        <div class="overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-100 dark:bg-slate-950 p-2 text-center">
+          <canvas id="rd-canvas" class="inline-block max-w-full w-auto h-auto cursor-crosshair shadow-md bg-white"></canvas>
         </div>
       </div>
     </div>
@@ -654,6 +728,7 @@ export async function renderPdfRedact(root) {
     const page = await pdf.getPage(currentPage);
     const vp = page.getViewport({ scale: 1.5 });
     canvas.width = vp.width; canvas.height = vp.height;
+    canvas.style.aspectRatio = `${vp.width} / ${vp.height}`;
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
     baseImg = ctx.getImageData(0, 0, canvas.width, canvas.height);
     redraw();

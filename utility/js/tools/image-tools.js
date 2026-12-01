@@ -46,9 +46,9 @@ export function renderImageEditor(root) {
       </div>
       <button id="ie-run" disabled class="${BTN_PRIMARY}">Process & Download</button>
       <div id="ie-info" class="text-xs font-mono text-slate-500"></div>
-      <div id="ie-prev-wrap" class="hidden p-3 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col items-center gap-2">
-        <span class="text-[11px] font-mono text-slate-500">Live Preview (First Image)</span>
-        <canvas id="ie-preview" class="max-h-72 rounded-lg shadow bg-white"></canvas>
+      <div id="ie-prev-wrap" class="hidden p-3 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+        <span class="block text-[11px] font-mono text-slate-500">Live Preview (First Image)</span>
+        <canvas id="ie-preview" class="inline-block max-w-full max-h-72 w-auto h-auto rounded-lg shadow bg-white"></canvas>
       </div>
     </div>
   `;
@@ -169,8 +169,8 @@ export function renderImageConvert(root) {
         </div>
 
         <!-- Squoosh Split Before/After Slider -->
-        <div id="ic-stage" class="relative w-full max-w-3xl mx-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 select-none touch-none cursor-ew-resize" style="min-height:260px">
-          <img id="ic-after" class="block w-full max-h-[420px] object-contain mx-auto pointer-events-none" alt="Compressed">
+        <div id="ic-stage" class="relative w-full max-w-3xl mx-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 select-none touch-none cursor-ew-resize">
+          <img id="ic-after" class="block w-full h-auto max-h-[420px] object-contain mx-auto pointer-events-none" alt="Compressed">
           <img id="ic-before" class="absolute inset-0 w-full h-full object-contain mx-auto pointer-events-none" style="clip-path: inset(0 50% 0 0)" alt="Original">
           <div id="ic-divider" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.8)] pointer-events-none" style="left:50%">
             <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white text-slate-900 shadow-lg flex items-center justify-center text-xs font-bold">⇄</div>
@@ -289,9 +289,9 @@ export function renderBgRemover(root) {
           </div>
           <button id="bg-dl" class="${BTN_PRIMARY} hidden !py-1.5 !px-4 !text-xs">Download PNG</button>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <img id="bg-orig" class="rounded-xl border border-slate-200 dark:border-slate-800 max-h-80 mx-auto object-contain" alt="Original">
-          <canvas id="bg-out" class="rounded-xl border border-slate-200 dark:border-slate-800 max-h-80 mx-auto" style="background: repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 16px 16px"></canvas>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+          <img id="bg-orig" class="rounded-xl border border-slate-200 dark:border-slate-800 max-w-full max-h-80 w-auto h-auto mx-auto object-contain" alt="Original">
+          <canvas id="bg-out" class="rounded-xl border border-slate-200 dark:border-slate-800 max-w-full max-h-80 w-auto h-auto mx-auto" style="background: repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 16px 16px"></canvas>
         </div>
       </div>
     </div>
