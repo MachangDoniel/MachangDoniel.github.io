@@ -18,6 +18,7 @@ export async function renderDataFormatter(root) {
         <button id="fmt-minify" class="${BTN_SECONDARY}">Minify</button>
         <button id="fmt-to-json" class="${BTN_SECONDARY}">→ JSON</button>
         <button id="fmt-to-yaml" class="${BTN_SECONDARY}">→ YAML</button>
+        <button id="fmt-sample" class="${BTN_SECONDARY}">Sample</button>
         <button id="fmt-copy" class="${BTN_SECONDARY} ml-auto">Copy Output</button>
       </div>
       <div id="fmt-status" class="text-xs font-mono px-3 py-2 rounded-lg hidden"></div>
@@ -134,6 +135,12 @@ export async function renderDataFormatter(root) {
     }
   });
 
+  root.querySelector('#fmt-sample').addEventListener('click', () => {
+    modeEl.value = 'json';
+    inEl.value = JSON.stringify({ name: 'DT Utilities', clientSide: true, engines: ['Wasm', 'WebGPU', 'SubtleCrypto'], version: 2 }, null, 2);
+    root.querySelector('#fmt-pretty').click();
+  });
+
   root.querySelector('#fmt-copy').addEventListener('click', async () => {
     await navigator.clipboard.writeText(outEl.value);
     toast('Copied output to clipboard');
@@ -148,8 +155,12 @@ export function renderJwtAndCodec(root) {
     <div class="space-y-6">
       <!-- JWT -->
       <div class="space-y-3">
-        <h3 class="font-bold text-sm uppercase tracking-wider text-slate-500">JWT Token Debugger</h3>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold text-sm uppercase tracking-wider text-slate-500">JWT Token Debugger (jwt.io style)</h3>
+          <button id="jwt-sample" class="${BTN_SECONDARY} !py-1 !px-2.5 !text-xs">Try Sample JWT</button>
+        </div>
         <textarea id="jwt-in" rows="3" class="${TEXTAREA_CLS}" placeholder="Paste JWT token (eyJhbGciOi...)"></textarea>
+        <div id="jwt-colored" class="hidden p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 font-mono text-xs break-all"></div>
         <div id="jwt-meta" class="text-xs font-mono hidden"></div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -183,6 +194,7 @@ export function renderJwtAndCodec(root) {
   `;
 
   const jwtIn = root.querySelector('#jwt-in');
+  const jwtColored = root.querySelector('#jwt-colored');
   const jwtHeader = root.querySelector('#jwt-header');
   const jwtPayload = root.querySelector('#jwt-payload');
   const jwtMeta = root.querySelector('#jwt-meta');
@@ -194,17 +206,20 @@ export function renderJwtAndCodec(root) {
     return new TextDecoder().decode(bytes);
   }
 
-  jwtIn.addEventListener('input', () => {
+  function decodeJwt() {
     const raw = jwtIn.value.trim();
     if (!raw) {
       jwtHeader.textContent = '';
       jwtPayload.textContent = '';
       jwtMeta.classList.add('hidden');
+      jwtColored.classList.add('hidden');
       return;
     }
     try {
       const parts = raw.split('.');
       if (parts.length < 2) throw new Error('Invalid JWT format');
+      jwtColored.innerHTML = `<span class="text-rose-500">${escapeHtml(parts[0])}</span>.<span class="text-purple-500">${escapeHtml(parts[1])}</span>${parts[2] ? `.<span class="text-cyan-500">${escapeHtml(parts[2])}</span>` : ''}`;
+      jwtColored.classList.remove('hidden');
       const h = JSON.parse(b64UrlDecode(parts[0]));
       const p = JSON.parse(b64UrlDecode(parts[1]));
       jwtHeader.textContent = JSON.stringify(h, null, 2);
@@ -222,7 +237,14 @@ export function renderJwtAndCodec(root) {
       jwtHeader.textContent = e.message;
       jwtPayload.textContent = '';
       jwtMeta.classList.add('hidden');
+      jwtColored.classList.add('hidden');
     }
+  }
+
+  jwtIn.addEventListener('input', decodeJwt);
+  root.querySelector('#jwt-sample').addEventListener('click', () => {
+    jwtIn.value = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkRvbmllbCBUcmlwdXJhIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE5OTk5OTk5OTl9.signature_placeholder';
+    decodeJwt();
   });
 
   const cIn = root.querySelector('#codec-in');

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dt-utilities-v3';
+const CACHE_NAME = 'dt-utilities-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',

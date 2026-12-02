@@ -308,6 +308,12 @@ export async function renderPdfWatermark(root) {
           <div>
             <label class="block text-xs text-slate-500 mb-1">Watermark Text</label>
             <input id="wm-text" type="text" value="CONFIDENTIAL" class="${INPUT_CLS}">
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              <button type="button" data-wm-preset="CONFIDENTIAL" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono hover:bg-blue-600 hover:text-white transition-colors">CONFIDENTIAL</button>
+              <button type="button" data-wm-preset="DRAFT" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono hover:bg-blue-600 hover:text-white transition-colors">DRAFT</button>
+              <button type="button" data-wm-preset="COPY" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono hover:bg-blue-600 hover:text-white transition-colors">COPY</button>
+              <button type="button" data-wm-preset="INTERNAL" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono hover:bg-blue-600 hover:text-white transition-colors">INTERNAL</button>
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -329,6 +335,9 @@ export async function renderPdfWatermark(root) {
           </label>
           <label class="block text-xs text-slate-500">Opacity: <span id="wm-op-val">0.28</span>
             <input id="wm-op" type="range" min="0.08" max="0.85" step="0.04" value="0.28" class="w-full mt-1">
+          </label>
+          <label class="flex items-center gap-2 text-xs px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+            <input id="wm-skip1" type="checkbox"> Skip Page 1 (Cover Page)
           </label>
           <label class="flex items-center gap-2 text-xs px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
             <input id="wm-nums" type="checkbox" checked> Add Page Numbers (1 / N)
@@ -370,7 +379,8 @@ export async function renderPdfWatermark(root) {
   function drawPreviewOverlay() {
     if (!baseImg) return;
     ctx.putImageData(baseImg, 0, 0);
-    const text = root.querySelector('#wm-text').value.trim();
+    const skip1 = root.querySelector('#wm-skip1').checked;
+    const text = (skip1 && curPage === 1) ? '' : root.querySelector('#wm-text').value.trim();
     const pos = root.querySelector('#wm-pos').value;
     const color = root.querySelector('#wm-color').value;
     const fontSize = Number(root.querySelector('#wm-size').value) * PREVIEW_SCALE;
@@ -446,7 +456,13 @@ export async function renderPdfWatermark(root) {
   });
 
   root.querySelector('#wm-change').addEventListener('click', () => root.querySelector('#wm-file').click());
-  ['#wm-text', '#wm-pos', '#wm-color', '#wm-nums'].forEach((s) => {
+  root.querySelectorAll('[data-wm-preset]').forEach((b) => {
+    b.addEventListener('click', () => {
+      root.querySelector('#wm-text').value = b.dataset.wmPreset;
+      drawPreviewOverlay();
+    });
+  });
+  ['#wm-text', '#wm-pos', '#wm-color', '#wm-nums', '#wm-skip1'].forEach((s) => {
     root.querySelector(s).addEventListener('input', drawPreviewOverlay);
     root.querySelector(s).addEventListener('change', drawPreviewOverlay);
   });
@@ -471,13 +487,14 @@ export async function renderPdfWatermark(root) {
     const size = Number(root.querySelector('#wm-size').value);
     const opacity = Number(root.querySelector('#wm-op').value);
     const addNums = root.querySelector('#wm-nums').checked;
+    const skip1 = root.querySelector('#wm-skip1').checked;
     const flatten = root.querySelector('#wm-flat').checked;
     if (flatten) try { doc.getForm().flatten(); } catch {}
 
     const total = doc.getPageCount();
     doc.getPages().forEach((page, i) => {
       const { width, height } = page.getSize();
-      if (wmText) {
+      if (wmText && !(skip1 && i === 0)) {
         const textW = font.widthOfTextAtSize(wmText, size);
         const drawCentered = (cx, cy, rotDeg) => {
           const rad = (rotDeg * Math.PI) / 180;

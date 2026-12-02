@@ -93,6 +93,54 @@ function initPwa() {
   });
 }
 
+const RECENT_KEY = 'dt_recent_tools';
+
+function getRecentIds() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
+}
+
+function pushRecentId(id) {
+  const next = [id, ...getRecentIds().filter((x) => x !== id)].slice(0, 5);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+}
+
+function updateCategoryCounts() {
+  document.querySelectorAll('#category-pills [data-cat]').forEach((btn) => {
+    const cat = btn.dataset.cat;
+    if (!btn.dataset.baseLabel) btn.dataset.baseLabel = btn.textContent.trim();
+    const count = cat === 'all' ? TOOLS.length : TOOLS.filter((t) => t.cat === cat).length;
+    btn.textContent = `${btn.dataset.baseLabel} (${count})`;
+  });
+}
+
+function renderCardHtml(t) {
+  const meta = CATEGORY_META[t.cat];
+  return `
+    <button type="button" data-tool-id="${t.id}" class="tool-card glass-panel rounded-2xl p-5 text-left flex flex-col justify-between gap-4 group">
+      <div class="space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="w-11 h-11 rounded-xl ${meta.bg} ${meta.color} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <i data-lucide="${t.icon}" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70">
+            ${t.badge}
+          </span>
+        </div>
+        <div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${t.title}</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">${t.desc}</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+        <span class="font-medium ${meta.color}">${meta.label}</span>
+        <span class="text-slate-400 group-hover:text-blue-500 flex items-center gap-1 transition-colors">
+          Open <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        </span>
+      </div>
+    </button>
+  `;
+}
+
 function renderGrid() {
   const grid = document.getElementById('tools-grid');
   const empty = document.getElementById('empty-state');
@@ -111,33 +159,57 @@ function renderGrid() {
   }
   empty.classList.add('hidden');
 
-  grid.innerHTML = filtered.map((t) => {
-    const meta = CATEGORY_META[t.cat];
-    return `
-      <button type="button" data-tool-id="${t.id}" class="tool-card glass-panel rounded-2xl p-5 text-left flex flex-col justify-between gap-4 group">
-        <div class="space-y-3">
-          <div class="flex items-start justify-between gap-2">
-            <div class="w-11 h-11 rounded-xl ${meta.bg} ${meta.color} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <i data-lucide="${t.icon}" class="w-5 h-5"></i>
-            </div>
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70">
-              ${t.badge}
-            </span>
+  if (activeCategory === 'all' && !q) {
+    grid.className = 'space-y-8';
+    const recents = getRecentIds().map((id) => TOOLS.find((t) => t.id === id)).filter(Boolean);
+    let html = '';
+    if (recents.length) {
+      html += `
+        <section class="space-y-3">
+          <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500">
+            <i data-lucide="history" class="w-3.5 h-3.5 text-blue-500"></i>
+            <span>Recently Used</span>
           </div>
-          <div>
-            <h3 class="font-bold text-base text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${t.title}</h3>
-            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">${t.desc}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+            ${recents.map((t) => {
+              const m = CATEGORY_META[t.cat];
+              return `
+                <button type="button" data-tool-id="${t.id}" class="tool-card glass-panel rounded-xl p-3 text-left flex items-center gap-3 group">
+                  <div class="w-9 h-9 rounded-lg ${m.bg} ${m.color} flex items-center justify-center shrink-0">
+                    <i data-lucide="${t.icon}" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-semibold text-xs truncate group-hover:text-blue-500">${t.title}</div>
+                    <div class="text-[10px] font-mono text-slate-400">${t.badge}</div>
+                  </div>
+                </button>`;
+            }).join('')}
           </div>
-        </div>
-        <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
-          <span class="font-medium ${meta.color}">${meta.label}</span>
-          <span class="text-slate-400 group-hover:text-blue-500 flex items-center gap-1 transition-colors">
-            Open <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-          </span>
-        </div>
-      </button>
-    `;
-  }).join('');
+        </section>`;
+    }
+
+    for (const [catKey, meta] of Object.entries(CATEGORY_META)) {
+      const items = filtered.filter((t) => t.cat === catKey);
+      if (!items.length) continue;
+      html += `
+        <section class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-800/70 pb-2">
+            <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full ${meta.bg} border border-current ${meta.color}"></span>
+              <span>${meta.label}</span>
+              <span class="text-xs font-mono text-slate-400">(${items.length})</span>
+            </h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${items.map(renderCardHtml).join('')}
+          </div>
+        </section>`;
+    }
+    grid.innerHTML = html;
+  } else {
+    grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4';
+    grid.innerHTML = filtered.map(renderCardHtml).join('');
+  }
 
   grid.querySelectorAll('[data-tool-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -154,6 +226,7 @@ async function openTool(toolId) {
     showCatalog();
     return;
   }
+  pushRecentId(tool.id);
 
   const catalog = document.getElementById('catalog-view');
   const ws = document.getElementById('workspace-view');
@@ -192,7 +265,7 @@ async function openTool(toolId) {
 function showCatalog() {
   document.getElementById('workspace-view').classList.add('hidden');
   document.getElementById('catalog-view').classList.remove('hidden');
-  refreshIcons();
+  renderGrid();
 }
 
 function handleRoute() {
@@ -278,6 +351,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initPwa();
   initGlobalDrop();
+  updateCategoryCounts();
   renderGrid();
   handleRoute();
 
