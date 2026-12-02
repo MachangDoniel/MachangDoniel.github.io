@@ -220,6 +220,33 @@ function renderGrid() {
   refreshIcons();
 }
 
+function renderWorkspaceSidebar(activeId) {
+  const sb = document.getElementById('ws-sidebar');
+  if (!sb) return;
+  const activeTool = TOOLS.find((t) => t.id === activeId);
+  const activeCat = activeTool?.cat;
+
+  // Show same-category tools first, then other categories collapsed/compact
+  const sameCat = TOOLS.filter((t) => t.cat === activeCat);
+  const otherCats = TOOLS.filter((t) => t.cat !== activeCat);
+  const renderItem = (t) => {
+    const isAct = t.id === activeId;
+    const m = CATEGORY_META[t.cat];
+    return `
+      <a href="#/${t.id}" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-all ${isAct ? 'bg-blue-600 text-white font-semibold shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'}">
+        <i data-lucide="${t.icon}" class="w-3.5 h-3.5 shrink-0 ${isAct ? 'text-white' : m.color}"></i>
+        <span class="truncate">${t.title}</span>
+      </a>`;
+  };
+
+  sb.innerHTML = `
+    <div class="space-y-0.5">${sameCat.map(renderItem).join('')}</div>
+    <div class="my-2 border-t border-slate-200/70 dark:border-slate-800/70"></div>
+    <div class="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">Other Tools</div>
+    <div class="space-y-0.5">${otherCats.map(renderItem).join('')}</div>
+  `;
+}
+
 async function openTool(toolId) {
   const tool = TOOLS.find((t) => t.id === toolId);
   if (!tool) {
@@ -227,6 +254,7 @@ async function openTool(toolId) {
     return;
   }
   pushRecentId(tool.id);
+  renderWorkspaceSidebar(tool.id);
 
   const catalog = document.getElementById('catalog-view');
   const ws = document.getElementById('workspace-view');
@@ -359,6 +387,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('back-to-grid-btn')?.addEventListener('click', () => { window.location.hash = ''; });
   document.getElementById('brand-home-link')?.addEventListener('click', (e) => { e.preventDefault(); window.location.hash = ''; });
+  document.getElementById('ws-copy-link')?.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(window.location.href);
+    toast('Copied direct link to this tool');
+  });
 
   document.querySelectorAll('#category-pills [data-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -375,6 +407,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const mobile = document.getElementById('tool-search-mobile');
     if (desktop && desktop.value !== val) desktop.value = val;
     if (mobile && mobile.value !== val) mobile.value = val;
+    if (val.trim() && !document.getElementById('workspace-view').classList.contains('hidden')) {
+      window.location.hash = '';
+    }
     renderGrid();
   };
 

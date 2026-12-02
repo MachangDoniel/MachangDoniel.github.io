@@ -179,19 +179,31 @@
           <span id="ws-title" class="font-semibold"></span>
         </div>
         <div class="flex items-center gap-2">
+          <button id="ws-copy-link" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-400 transition-colors" title="Copy direct link to this tool">
+            <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Copy Link</span>
+          </button>
           <span id="ws-badge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60"></span>
           <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">Local Only</span>
         </div>
       </div>
 
-      <div class="glass-panel rounded-3xl p-5 sm:p-7">
-        <div class="mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 id="ws-heading" class="text-xl sm:text-2xl font-bold tracking-tight"></h2>
-            <p id="ws-desc" class="text-sm text-slate-600 dark:text-slate-400 mt-1"></p>
+      <div class="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-5 items-start">
+        <!-- Quick-Switch Sidebar (Desktop) -->
+        <aside class="hidden lg:block glass-panel rounded-2xl p-3 space-y-1 max-h-[75vh] overflow-y-auto sticky top-20">
+          <div class="px-2.5 py-1.5 text-[11px] font-mono uppercase tracking-wider text-slate-400">Switch Tool</div>
+          <div id="ws-sidebar" class="space-y-1"></div>
+        </aside>
+
+        <div class="glass-panel rounded-3xl p-5 sm:p-7 min-w-0">
+          <div class="mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 id="ws-heading" class="text-xl sm:text-2xl font-bold tracking-tight"></h2>
+              <p id="ws-desc" class="text-sm text-slate-600 dark:text-slate-400 mt-1"></p>
+            </div>
           </div>
+          <div id="ws-body"></div>
         </div>
-        <div id="ws-body"></div>
       </div>
     </div>
 
