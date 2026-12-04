@@ -1,0 +1,53 @@
+:root {
+  --accent: #2e6be6;
+  --accent-dark: #1d4fb8;
+  --bg: #f6f7fb;
+  --card: #ffffff;
+  --text: #1b1c22;
+  --muted: #5b5e6b;
+  --line: #e3e4ec;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #8db0ff; --bg: #121318; --card: #1b1d25; --text: #e6e7ee; --muted: #a3a6b5; --line: #2a2c36; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+}
+header {
+  background: linear-gradient(135deg, #2e6be6, #1d4fb8);
+  color: #fff;
+  padding: 28px 16px 36px;
+}
+header .wrap, main { max-width: 760px; margin: 0 auto; }
+header a { color: #fff; text-decoration: none; font-weight: 700; }
+header h1 { margin: 12px 0 4px; font-size: 1.9rem; line-height: 1.25; }
+header p { margin: 0; opacity: .9; }
+nav { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+nav .langs { margin-left: auto; display: flex; gap: 6px; }
+nav button {
+  border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff;
+  border-radius: 999px; padding: 4px 12px; font: inherit; cursor: pointer;
+}
+nav button[aria-pressed="true"] { background: #fff; color: #1d4fb8; }
+main { padding: 24px 16px 64px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px; margin: 0 0 16px; }
+h2 { font-size: 1.25rem; margin: 28px 0 8px; }
+.card h2:first-child { margin-top: 0; }
+a { color: var(--accent); }
+.callout { border-left: 5px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.muted { color: var(--muted); font-size: .92rem; }
+ul, ol { padding-left: 1.2rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+td, th { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.badges { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.badge { background: #fff; color: #1d4fb8; padding: 10px 16px; border-radius: 12px; font-weight: 700; text-decoration: none; }
+body [lang="bn"] { display: none; }
+body.bn [lang="bn"] { display: block; }
+body.bn [lang="en"] { display: none; }
+footer { text-align: center; padding: 24px 16px 40px; }

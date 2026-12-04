@@ -45,7 +45,7 @@ table { width: 100%; border-collapse: collapse; }
 td, th { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .badges { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .badge { background: #fff; color: var(--green-dark); padding: 10px 16px; border-radius: 12px; font-weight: 700; text-decoration: none; }
-[lang="bn"] { display: none; }
+body [lang="bn"] { display: none; }
 body.bn [lang="bn"] { display: block; }
 body.bn [lang="en"] { display: none; }
 footer { text-align: center; padding: 24px 16px 40px; }
