@@ -145,8 +145,17 @@
 
     </div>
 
-    <!-- Action Button -->
+    <!-- Action Button & Config Preset -->
     <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+      <div class="w-full sm:w-auto flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5">
+        <label for="configPreset" class="text-xs font-semibold text-slate-300 whitespace-nowrap">Setup:</label>
+        <select id="configPreset" onchange="localStorage.setItem('kona_nid_ocr_preset', this.value)"
+          class="bg-transparent text-slate-100 text-sm font-medium focus:outline-none cursor-pointer pr-2">
+          <option value="8778" class="bg-slate-900 text-slate-100">8778 — v10 Baseline</option>
+          <option value="8779" class="bg-slate-900 text-slate-100">8779 — v11 + DOB &amp; Address</option>
+          <option value="8796" class="bg-slate-900 text-slate-100">8796 — Attn-Reader Pilot</option>
+        </select>
+      </div>
       <button id="btnScan" onclick="processOCR()"
         class="w-full sm:w-auto min-w-[240px] px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:cursor-not-allowed text-sm">
         <i data-lucide="sparkles" class="w-5 h-5"></i>
@@ -370,6 +379,11 @@
     const currentSaved = localStorage.getItem(STORAGE_KEY);
     if (!currentSaved || currentSaved.includes('trycloudflare') || currentSaved.includes('headline-green') || currentSaved.includes('loca.lt') || currentSaved.includes('kona-scanner.live')) {
       localStorage.setItem(STORAGE_KEY, DEFAULT_API_URL);
+    }
+    const savedPreset = localStorage.getItem('kona_nid_ocr_preset');
+    const presetEl = document.getElementById('configPreset');
+    if (presetEl && savedPreset && ['8778', '8779', '8796'].includes(savedPreset)) {
+      presetEl.value = savedPreset;
     }
 
     // Bengali & English digit mappings
@@ -650,7 +664,8 @@
           if (compFront) formData.append("image", compFront, frontFile?.name || "front.jpg");
           if (compBack) formData.append("back_image", compBack, backFile?.name || "back.jpg");
 
-          const targetUrl = `${apiUrl}/api/v1/ocr`;
+          const preset = document.getElementById('configPreset')?.value || '8778';
+          const targetUrl = `${apiUrl}/api/v1/ocr?preset=${encodeURIComponent(preset)}`;
 
           const response = await fetch(targetUrl, {
             method: "POST",
