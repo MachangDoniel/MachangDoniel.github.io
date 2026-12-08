@@ -186,9 +186,8 @@
         </div>
       </div>
       <div>
-        <p class="text-base font-bold text-slate-900">Scanning NID Card...</p>
-        <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Straightening card orientation, locating text fields
-          with YOLO, and executing neural recognition...</p>
+        <p id="loadingTitle" class="text-base font-bold text-slate-900">Uploading images…</p>
+        <p id="loadingSub" class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Compressing &amp; sending card images to the OCR engine…</p>
       </div>
     </div>
 
@@ -651,6 +650,10 @@
           return;
         }
 
+        const loadTitle = document.getElementById('loadingTitle');
+        const loadSub = document.getElementById('loadingSub');
+        const setLoad = (t, s) => { if (loadTitle) loadTitle.textContent = t; if (loadSub) loadSub.textContent = s; };
+        setLoad('Uploading images…', 'Preparing & compressing card images…');
         loading.classList.remove('hidden');
         resultsSection.classList.add('hidden');
         btnScan.disabled = true;
@@ -668,18 +671,32 @@
           const preset = document.getElementById('configPreset')?.value || '8778';
           const targetUrl = `${apiUrl}/api/v1/ocr?preset=${encodeURIComponent(preset)}`;
 
-          const response = await fetch(targetUrl, {
-            method: "POST",
-            headers: {
-              "Bypass-Tunnel-Reminder": "true"
-            },
-            body: formData
+          const { status, data } = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', targetUrl, true);
+            xhr.setRequestHeader('Bypass-Tunnel-Reminder', 'true');
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable) {
+                const pct = Math.min(99, Math.round((e.loaded / e.total) * 100));
+                setLoad(`Uploading images… ${pct}%`, 'Sending card images to the OCR server…');
+              }
+            };
+            xhr.upload.onload = () => {
+              setLoad('Scanning NID Card…', 'Upload complete. Detecting fields and running OCR…');
+            };
+            xhr.onload = () => {
+              try {
+                resolve({ status: xhr.status, data: JSON.parse(xhr.responseText || '{}') });
+              } catch (_) {
+                reject(new Error(`Invalid server response (${xhr.status})`));
+              }
+            };
+            xhr.onerror = () => reject(new Error('Failed to fetch'));
+            xhr.send(formData);
           });
 
-          const data = await response.json();
-
-          if (!response.ok || !data.ok) {
-            throw new Error(data?.error?.message || data?.message || `Server returned error (${response.status})`);
+          if (status < 200 || status >= 300 || !data.ok) {
+            throw new Error(data?.error?.message || data?.message || `Server returned error (${status})`);
           }
 
           renderResults(data);
