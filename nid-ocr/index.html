@@ -69,8 +69,8 @@
     <!-- Top Hero / Guide -->
     <div class="text-center max-w-xl mx-auto mb-2">
       <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Extract NID Information Instantly</h2>
-      <p class="text-sm text-slate-500 mt-1">Upload the front side (required) and back side (optional for address &
-        blood group). All field detection & OCR runs automatically.</p>
+      <p class="text-sm text-slate-500 mt-1">Upload the front side (required) and back side (optional for address).
+        All field detection &amp; OCR runs automatically.</p>
     </div>
 
     <!-- Upload Cards Grid -->
@@ -135,7 +135,7 @@
           <div>
             <p class="text-sm font-bold text-slate-800">NID Back Side <span
                 class="text-slate-400 font-normal">(Optional)</span></p>
-            <p class="text-xs text-slate-400 mt-1">Contains Address & Blood Group</p>
+            <p class="text-xs text-slate-400 mt-1">Contains Address</p>
             <span
               class="inline-block mt-2 text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">JPG,
               PNG, WebP</span>
@@ -277,17 +277,6 @@
               class="p-2 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-white transition-all"><i
                 data-lucide="copy" class="w-4 h-4"></i></button>
           </div>
-        </div>
-
-        <!-- Blood Group & Back Details -->
-        <div class="p-5 flex items-center justify-between hover:bg-slate-50/60 transition-colors">
-          <div>
-            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Blood Group</span>
-            <p id="resBlood" class="text-base font-bold text-slate-900 mt-0.5">—</p>
-          </div>
-          <button onclick="copyField('resBlood')"
-            class="p-2 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-white transition-all"><i
-              data-lucide="copy" class="w-4 h-4"></i></button>
         </div>
 
         <!-- Address Field -->
@@ -731,7 +720,6 @@
         document.getElementById('resDob').innerText = extractVal(f.date_of_birth);
         document.getElementById('resFather').innerText = sanitizeBengaliText(extractVal(f.father_name_bangla || f.husband_name_bangla));
         document.getElementById('resMother').innerText = sanitizeBengaliText(extractVal(f.mother_name_bangla));
-        document.getElementById('resBlood').innerText = extractVal(f.blood_group || data.back?.blood_group);
 
         rawAddressText = sanitizeBengaliText(extractVal(f.address_bangla || data.back?.address));
         showEnglishDigits = false;
@@ -771,7 +759,6 @@
           date_of_birth: extractVal(extractedData.fields?.date_of_birth),
           father_name_bangla: extractVal(extractedData.fields?.father_name_bangla || extractedData.fields?.husband_name_bangla),
           mother_name_bangla: extractVal(extractedData.fields?.mother_name_bangla),
-          blood_group: extractVal(extractedData.fields?.blood_group || extractedData.back?.blood_group),
           address: extractVal(extractedData.fields?.address_bangla || extractedData.back?.address)
         };
         navigator.clipboard.writeText(JSON.stringify(cleanJson, null, 2));
