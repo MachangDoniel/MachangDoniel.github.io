@@ -593,8 +593,12 @@
           }
           const img = new Image();
           img.onload = () => {
-            const maxDim = 2400;
+            const maxDim = 1400;
             let { width, height } = img;
+            if (width <= maxDim && height <= maxDim && file.type === 'image/jpeg' && file.size <= 200000) {
+              resolve(file);
+              return;
+            }
             if (width > maxDim || height > maxDim) {
               if (width > height) {
                 height = Math.round((height * maxDim) / width);
@@ -611,7 +615,7 @@
             ctx.drawImage(img, 0, 0, width, height);
             canvas.toBlob((blob) => {
               resolve(blob ? new File([blob], file.name, { type: 'image/jpeg' }) : file);
-            }, 'image/jpeg', 0.88);
+            }, 'image/jpeg', 0.85);
           };
           img.onerror = () => resolve(file);
           img.src = URL.createObjectURL(file);
