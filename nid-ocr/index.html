@@ -153,7 +153,8 @@
           class="bg-transparent text-slate-100 text-sm font-medium focus:outline-none cursor-pointer pr-2">
           <option value="8778" class="bg-slate-900 text-slate-100">8778 — v10 Baseline</option>
           <option value="8779" class="bg-slate-900 text-slate-100">8779 — v11 + DOB &amp; Address</option>
-          <option value="8796" class="bg-slate-900 text-slate-100">8796 — Attn-Reader Pilot</option>
+          <option value="8796" class="bg-slate-900 text-slate-100">8796 — Attn-Reader Pilot (Full)</option>
+          <option value="8797" class="bg-slate-900 text-slate-100">8797 — 8796 Fast (Single-Pass)</option>
         </select>
       </div>
       <button id="btnScan" onclick="processOCR()"
@@ -382,7 +383,7 @@
     }
     const savedPreset = localStorage.getItem('kona_nid_ocr_preset');
     const presetEl = document.getElementById('configPreset');
-    if (presetEl && savedPreset && ['8778', '8779', '8796'].includes(savedPreset)) {
+    if (presetEl && savedPreset && ['8778', '8779', '8796', '8797'].includes(savedPreset)) {
       presetEl.value = savedPreset;
     }
 
